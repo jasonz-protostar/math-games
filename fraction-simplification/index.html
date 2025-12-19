@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fraction Simplification Game</title>
+    <style>
+        :root {
+            --red-token: #ff4d4d;
+            --white-token: #f0f0f0;
+            --border-color: #d1d1d1;
+            --text-blue: #1e3a5f;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f9fbff;
+            color: var(--text-blue);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 { margin-bottom: 30px; }
+
+        /* Fraction Styling */
+        .equation-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+        }
+
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+        }
+
+        .fraction-bar {
+            width: 100%;
+            height: 3px;
+            background-color: var(--text-blue);
+            margin: 5px 0;
+        }
+
+        input {
+            width: 60px;
+            height: 60px;
+            text-align: center;
+            font-size: 2rem;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-blue);
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #4a90e2;
+        }
+
+        /* Visualization Styling */
+        #viz-area {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-top: 40px;
+            min-height: 300px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        .token-grid {
+            display: grid;
+            gap: 10px;
+            padding: 10px;
+        }
+
+        .token {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid rgba(0,0,0,0.1);
+            box-shadow: inset 0 -3px 5px rgba(0,0,0,0.2);
+        }
+
+        .token.red { background-color: var(--red-token); }
+        .token.white { background-color: var(--white-token); }
+
+        .group-box {
+            border: 3px dashed transparent;
+            border-radius: 12px;
+            padding: 5px;
+            transition: border-color 0.5s ease;
+            display: flex;
+            gap: 5px;
+        }
+
+        .group-box.active-red { border-color: var(--red-token); }
+        .group-box.active-white { border-color: #bdc3c7; }
+
+        /* Controls */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        #submit-btn { background-color: #2ecc71; color: white; }
+        #submit-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        #hint-btn { background-color: #f1c40f; color: white; }
+        #next-btn { background-color: #3498db; color: white; display: none; }
+
+        button:active { transform: scale(0.95); }
+
+        .arrow {
+            font-size: 3rem;
+            color: #f39c12;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .arrow-text { font-size: 1rem; margin-bottom: -10px; }
+
+        .feedback { margin-top: 20px; font-weight: bold; font-size: 1.2rem; height: 1.5em; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>Simplifying Fractions: Grouping!</h1>
+    
+    <div class="equation-container">
+        <!-- Problem Fraction -->
+        <div class="fraction">
+            <div id="prob-num">8</div>
+            <div class="fraction-bar"></div>
+            <div id="prob-den">12</div>
+        </div>
+
+        <span>=</span>
+
+        <!-- Input Fraction -->
+        <div class="fraction">
+            <input type="number" id="ans-num" min="1">
+            <div class="fraction-bar"></div>
+            <input type="number" id="ans-den" min="1">
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="submit-btn" disabled>Submit Answer</button>
+        <button id="hint-btn">Hint</button>
+        <button id="next-btn" onclick="initGame()">Next Problem</button>
+    </div>
+
+    <div id="feedback" class="feedback"></div>
+
+    <div id="viz-area">
+        <div id="lhs">
+            <div id="grid-lhs" class="token-grid"></div>
+            <p id="label-lhs"></p>
+        </div>
+
+        <div class="arrow">
+            <div class="arrow-text">Let's make<br>BIGGER groups!</div>
+            <span>➔</span>
+        </div>
+
+        <div id="rhs">
+            <div id="grid-rhs" class="token-grid"></div>
+            <p id="label-rhs"></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let state = {
+        simpleNum: 0,
+        simpleDen: 0,
+        factor: 0,
+        xx: 0,
+        yy: 0
+    };
+
+    const submitBtn = document.getElementById('submit-btn');
+    const hintBtn = document.getElementById('hint-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const ansNum = document.getElementById('ans-num');
+    const ansDen = document.getElementById('ans-den');
+    const vizArea = document.getElementById('viz-area');
+    const feedback = document.getElementById('feedback');
+
+    // Helper to find GCD to ensure we generate a truly simplified base fraction
+    function gcd(a, b) {
+        return b ? gcd(b, a % b) : a;
+    }
+
+    function initGame() {
+        // Reset UI
+        ansNum.value = '';
+        ansDen.value = '';
+        submitBtn.disabled = true;
+        submitBtn.style.display = 'inline-block';
+        hintBtn.style.display = 'inline-block';
+        nextBtn.style.display = 'none';
+        vizArea.style.opacity = '0';
+        feedback.innerText = '';
+        feedback.style.color = 'inherit';
+
+        // 1. Random proper fraction y <= 6
+        state.simpleDen = Math.floor(Math.random() * 5) + 2; // 2 to 6
+        state.simpleNum = Math.floor(Math.random() * (state.simpleDen - 1)) + 1; // 1 to Den-1
+
+        // Ensure original is simplified (optional, but cleaner for 3rd grade)
+        let common = gcd(state.simpleNum, state.simpleDen);
+        state.simpleNum /= common;
+        state.simpleDen /= common;
+
+        // 2. Random factor 2-5
+        state.factor = Math.floor(Math.random() * 4) + 2;
+        state.xx = state.simpleNum * state.factor;
+        state.yy = state.simpleDen * state.factor;
+
+        // 3. Display
+        document.getElementById('prob-num').innerText = state.xx;
+        document.getElementById('prob-den').innerText = state.yy;
+    }
+
+    function drawTokens() {
+        const gridLhs = document.getElementById('grid-lhs');
+        const gridRhs = document.getElementById('grid-rhs');
+        gridLhs.innerHTML = '';
+        gridRhs.innerHTML = '';
+
+        // Layout: denominator rows, factor columns
+        gridLhs.style.gridTemplateColumns = `repeat(${state.factor}, 1fr)`;
+        gridRhs.style.gridTemplateColumns = `1fr`;
+
+        // Create LHS (Ungrouped)
+        for (let i = 0; i < state.yy; i++) {
+            const t = document.createElement('div');
+            t.className = `token ${i < state.xx ? 'red' : 'white'}`;
+            gridLhs.appendChild(t);
+        }
+
+        // Create RHS (Grouped)
+        for (let g = 0; g < state.simpleDen; g++) {
+            const box = document.createElement('div');
+            box.className = 'group-box';
+            
+            for (let t = 0; t < state.factor; t++) {
+                const token = document.createElement('div');
+                token.className = `token ${g < state.simpleNum ? 'red' : 'white'}`;
+                box.appendChild(token);
+            }
+            gridRhs.appendChild(box);
+        }
+
+        document.getElementById('label-lhs').innerText = `${state.xx} Red Tokens out of ${state.yy} Total`;
+        document.getElementById('label-rhs').innerText = `${state.simpleNum} Red Groups out of ${state.simpleDen} Total Groups`;
+
+        // Animation
+        vizArea.style.opacity = '1';
+        const boxes = document.querySelectorAll('.group-box');
+        boxes.forEach((b, i) => {
+            setTimeout(() => {
+                b.classList.add(i < state.simpleNum ? 'active-red' : 'active-white');
+            }, (i + 1) * 400);
+        });
+    }
+
+    function checkAnswer() {
+        const uNum = parseInt(ansNum.value);
+        const uDen = parseInt(ansDen.value);
+
+        if (uNum === state.simpleNum && uDen === state.simpleDen) {
+            feedback.innerText = "Correct! You simplified it!";
+            feedback.style.color = "#2ecc71";
+            submitBtn.style.display = 'none';
+            hintBtn.style.display = 'none';
+            nextBtn.style.display = 'inline-block';
+            drawTokens();
+        } else {
+            feedback.innerText = "Not quite. Look at the groups below!";
+            feedback.style.color = "#e74c3c";
+            drawTokens();
+        }
+    }
+
+    // Event Listeners
+    [ansNum, ansDen].forEach(el => {
+        el.addEventListener('input', () => {
+            submitBtn.disabled = !(ansNum.value && ansDen.value);
+        });
+    });
+
+    submitBtn.addEventListener('click', checkAnswer);
+    hintBtn.addEventListener('click', () => {
+        feedback.innerText = "Here is a hint...";
+        drawTokens();
+    });
+
+    // Start
+    initGame();
+</script>
+
+</body>
+</html>
